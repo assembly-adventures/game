@@ -96,8 +96,8 @@ for an open gate), hint buttons say what they cost (**Hint (−1★)**), and a
 finished level offers to go back or play again. And a click on any
 open gate in the corridor **goes back** to it: the gate closes until it is
 opened again, and it keeps its best stars, so a player can retry a gate for a
-better score or just for practice. Other levels are
-inactive. Verified Onyen and PID are retained for roster use; PID stays out of
+better score or just for practice. Levels that
+aren't built yet don't show on the Control Center. Verified Onyen and PID are retained for roster use; PID stays out of
 game responses and session cookies. Grading and badge awards happen on the
 server.
 

@@ -18,7 +18,7 @@ teach RISC-V assembly, the call stack, and timing and pipelining. The
 | 2 | Memory Maze | Walks memory with loads and stores, and fills in blank lines of code |
 | 3 | Call Stack Tower | Follows calls and returns, and makes the moves that keep the stack right |
 | 4 | Timing Lab | Draws waveforms, tunes clocks, places pipeline diagrams, and adds stalls |
-| 5, 6, challenge | (placeholders) | Not built yet; see [what is left to build](adding-content.md#what-is-left-to-build) |
+| 5, 6, challenge | (placeholders) | Not built yet, so hidden on the Control Center; see [what is left to build](adding-content.md#what-is-left-to-build) |
 
 Staff (TAs and professors) get a dashboard with class and per-student
 statistics; see [classroom features](classroom-features.md).

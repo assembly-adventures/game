@@ -172,9 +172,10 @@ comparing the results; do the same for a new kind before trusting guest mode.
 
 ## Add a new level
 
-The Control Center has six level chips and a core. Levels 5 and 6 and the
-challenge are still placeholders; [level-brainstorm.md](level-brainstorm.md) has
-designs for them.
+The Control Center shows a chip for each level that has a `scene`. Levels 5 and
+6 and the challenge (the core in the middle) are still placeholders without one,
+so they don't show; [level-brainstorm.md](level-brainstorm.md) has designs for
+them.
 
 1. Build the rooms (above) in `levels/level_<n>/guest_rooms.json`.
 2. Create `levels/level_<n>/<name>.tscn` by copying
@@ -184,7 +185,9 @@ designs for them.
    converted to paths, since the web build has no fonts for SVG text) and record
    it in `assets/CREDITS.md` if it is not your own.
 4. In `control_center.gd`, give the level's entry in `LEVELS` its name, icon,
-   and `scene`. A level without a `scene` stays locked. In `ui/how_to_play.gd`,
+   and `scene`. A level without a `scene` doesn't show. With one, its chip
+   appears and the board rearranges to fit, but the chip stays locked until
+   `is_active` is true in `aa.levels` (step 6). In `ui/how_to_play.gd`,
    add the level's card to `LEVELS`: what the player does, the controls, and
    how it scores.
 5. In `player_data.gd`, add it to `GUEST_LEVELS`; in `ui/leaderboard.gd`, add
