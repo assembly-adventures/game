@@ -9,21 +9,21 @@ const Style := preload("res://ui/style.gd")
 const IconButton := preload("res://ui/icon_button.gd")
 const GRAYSCALE := preload("res://badge_grayscale.gdshader")
 
-## Each level's place on the board (as fractions of the board), badge, and scene. The robot
-## travels them in this order: along the top row, down, and back along the bottom row. A level
-## without a scene stays locked even if the server marks it active.
+## Each level's badge, icon, and scene. A level without a scene isn't built yet, so it isn't on the
+## board at all; give it one and it appears. The robot travels the levels in this order: along the
+## top row, down, and back along the bottom row (see Board.place_of). `core` is the chip in the middle.
 const LEVELS := [
-	{"id": 1, "name": "Basic RISC-V Commands", "at": Vector2(0.2, 0.22), "badge": "badge_1", "icon": "res://images/1.svg",
+	{"id": 1, "name": "Basic RISC-V Commands", "badge": "badge_1", "icon": "res://images/1.svg",
 		"scene": "res://levels/level_1/risc_v_level.tscn"},
-	{"id": 2, "name": "Memory Maze", "at": Vector2(0.5, 0.22), "badge": "badge_2", "icon": "res://images/memory_maze.svg",
+	{"id": 2, "name": "Memory Maze", "badge": "badge_2", "icon": "res://images/memory_maze.svg",
 		"scene": "res://levels/level_2/memory_maze.tscn"},
-	{"id": 3, "name": "Call Stack Tower", "at": Vector2(0.8, 0.22), "badge": "badge_3",
+	{"id": 3, "name": "Call Stack Tower", "badge": "badge_3",
 		"icon": "res://images/call_stack_tower.svg", "scene": "res://levels/level_3/call_stack_tower.tscn"},
-	{"id": 4, "name": "Timing Lab", "at": Vector2(0.8, 0.74), "badge": "badge_4", "icon": "res://images/timing_lab.svg",
+	{"id": 4, "name": "Timing Lab", "badge": "badge_4", "icon": "res://images/timing_lab.svg",
 		"scene": "res://levels/level_4/timing_lab.tscn"},
-	{"id": 5, "name": "Code Tracing", "at": Vector2(0.5, 0.74), "badge": "badge_5", "icon": "res://images/5.svg"},
-	{"id": 6, "name": "Code Writing", "at": Vector2(0.2, 0.74), "badge": "badge_6", "icon": "res://images/6.svg"},
-	{"id": 7, "name": "Challenge", "at": Vector2(0.5, 0.48), "badge": "challenge_badge", "icon": "res://images/7.svg",
+	{"id": 5, "name": "Code Tracing", "badge": "badge_5", "icon": "res://images/5.svg"},
+	{"id": 6, "name": "Code Writing", "badge": "badge_6", "icon": "res://images/6.svg"},
+	{"id": 7, "name": "Challenge", "badge": "challenge_badge", "icon": "res://images/7.svg",
 		"core": true},
 ]
 
@@ -51,6 +51,8 @@ func _ready() -> void:
 	layout.add_child(_header())
 	board = Board.new()
 	for level in LEVELS:
+		if not level.has("scene"):
+			continue  # Not built yet.
 		var chip := Chip.new(level)
 		chip.pressed.connect(func(): get_tree().change_scene_to_file(level.scene))
 		board.add_chip(chip)
@@ -151,8 +153,10 @@ func _load_profile() -> void:
 		completed[int(level.id)] = bool(level.get("completed", false))
 		details[int(level.id)] = level
 	for level in LEVELS:
+		if not chips.has(level.id):
+			continue
 		var done: bool = completed.get(level.id, false) or level.badge in PlayerData.earned_badges
-		chips[level.id].set_state(active.get(level.id, false) and level.has("scene"), done)
+		chips[level.id].set_state(active.get(level.id, false), done)
 		chips[level.id].set_progress(details.get(level.id, {}))
 	board.place_characters()
 	if PlayerData.guest:
@@ -171,8 +175,9 @@ func _update_progress() -> void:
 ## The circuit board itself: traces between the chips, the bus the Chomper patrols, and the
 ## two characters. Chips are child buttons positioned by fraction of the board.
 class Board extends Control:
-	const PATH := [1, 2, 3, 4, 5, 6]
 	var chips: Array = []
+	var path: Array = []  # The numbered levels on the board, in play order.
+	var core  # The chip in the middle, or null while it isn't built.
 	var robot
 	var chomper
 	var patrol := 0.0
@@ -193,18 +198,27 @@ class Board extends Control:
 
 	func add_chip(chip) -> void:
 		chips.append(chip)
+		if chip.level.get("core", false):
+			core = chip
+		else:
+			path.append(chip)
 		add_child(chip)
 
-	func _chip(id: int):
-		for chip in chips:
-			if chip.level.id == id:
-				return chip
-		return null
+	## A chip's centre, as fractions of the board: the numbered levels fill two rows evenly, left to
+	## right along the top and back along the bottom, and the core sits in the middle.
+	func place_of(chip) -> Vector2:
+		if chip == core:
+			return Vector2(0.5, 0.48)
+		var columns := ceili(path.size() / 2.0)
+		var at := path.find(chip)
+		var column := at if at < columns else 2 * columns - 1 - at
+		var gap := 0.4 if columns == 2 else 0.3
+		return Vector2(0.5 + (column - (columns - 1) / 2.0) * gap, 0.22 if at < columns else 0.74)
 
 	func _layout() -> void:
 		for chip in chips:
 			chip.size = chip.custom_minimum_size
-			chip.position = (size * chip.level.at - chip.size / 2).round()
+			chip.position = (size * place_of(chip) - chip.size / 2).round()
 		place_characters()
 
 	## The robot stands on the trace just before the next chip to play (or beside the last one
@@ -214,14 +228,13 @@ class Board extends Control:
 			return
 		var target = null
 		var last_done = null
-		for id in PATH:
-			var chip = _chip(id)
+		for chip in path:
 			if chip.complete:
 				last_done = chip
 			elif chip.unlocked and target == null:
 				target = chip
-		var chip = target if target != null else last_done if last_done != null else _chip(PATH[0])
-		var bottom_row: bool = chip.level.at.y > 0.5
+		var chip = target if target != null else last_done if last_done != null else path[0]
+		var bottom_row: bool = place_of(chip).y > 0.5
 		var side: float = chip.position.x + chip.size.x + 36 if bottom_row else chip.position.x - 36
 		robot.position = Vector2(side, chip.position.y + chip.size.y / 2 + 32)
 		robot.cheer = 1000.0 if target == null and last_done != null else 0.0
@@ -252,15 +265,14 @@ class Board extends Control:
 		for corner in [Vector2(18, 18), Vector2(size.x - 18, 18), Vector2(18, size.y - 18), Vector2(size.x - 18, size.y - 18)]:
 			draw_circle(corner, 7, Color(0, 0, 0, 0.5))
 			draw_arc(corner, 7, 0, TAU, 16, Color(Style.GOLD, 0.5), 2, true)
-		var core = _chip(7)
 		# Thin traces from every chip to the CPU core, then the main bus in play order.
-		for id in PATH:
-			var chip = _chip(id)
-			_trace(_center(chip), _center(core), Color(Style.CYAN, 0.12), 2.0)
-		for i in range(PATH.size() - 1):
-			var from = _chip(PATH[i])
+		if core != null:
+			for chip in path:
+				_trace(_center(chip), _center(core), Color(Style.CYAN, 0.12), 2.0)
+		for i in range(path.size() - 1):
+			var from = path[i]
 			var lit: bool = from.complete
-			_trace(_center(from), _center(_chip(PATH[i + 1])), Color(Style.GREEN, 0.75) if lit else Color(Style.CYAN, 0.22),
+			_trace(_center(from), _center(path[i + 1]), Color(Style.GREEN, 0.75) if lit else Color(Style.CYAN, 0.22),
 				6.0, lit)
 		var bus := size.y - 34
 		draw_line(Vector2(40, bus), Vector2(size.x - 40, bus), Color(Style.PURPLE, 0.25), 4)
